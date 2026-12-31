@@ -9,7 +9,7 @@ config/description="Mobile first-person 3D survival prototype"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/handheld/orientation=4
+window/handheld/orientation=5
 window/stretch/mode="canvas_items"
 
 [rendering]
