@@ -1,0 +1,32 @@
+name: Build Rust Mobile 3D Android
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path godot --export-debug "Android" build/RustMobile3D.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-mobile-3d-apk
+          path: build/RustMobile3D.apk
+          if-no-files-found: error
+          retention-days: 14
