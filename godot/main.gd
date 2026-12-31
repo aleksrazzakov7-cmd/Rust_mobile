@@ -47,10 +47,10 @@ func _mesh(parent: Node3D, mesh: Mesh, material: Material, pos: Vector3, scale :
     parent.add_child(n)
     return n
 
-func _box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> MeshInstance3D:
+func _box(parent: Node3D, size: Vector3, material: Material, pos: Vector3) -> MeshInstance3D:
     var m := BoxMesh.new()
     m.size = size
-    return _mesh(parent, m, _mat(color), pos)
+    return _mesh(parent, m, material, pos)
 
 func _build_world() -> void:
     var env := WorldEnvironment.new()
@@ -358,8 +358,8 @@ func _unhandled_input(event: InputEvent) -> void:
             joystick_knob.position = Vector2(49,49)
     elif event is InputEventScreenDrag and not inventory_open:
         if event.position.x < get_viewport().get_visible_rect().size.x * 0.38:
-            var delta := event.position - joy_origin
-            move_vec = delta.limit_length(55.0) / 55.0
+            var drag_delta: Vector2 = event.position - joy_origin
+            move_vec = drag_delta.limit_length(55.0) / 55.0
             joystick_knob.position = Vector2(49,49) + move_vec * 28.0
         else:
             yaw -= event.relative.x * 0.004
@@ -402,7 +402,7 @@ func _reload() -> void:
     if ammo >= 30 or reserve <= 0:
         return
     var needed := 30 - ammo
-    var amount := min(needed, reserve)
+    var amount: int = mini(needed, reserve)
     ammo += amount
     reserve -= amount
     status_label.text = "RELOADING"
