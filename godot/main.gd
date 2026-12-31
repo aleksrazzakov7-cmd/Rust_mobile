@@ -62,15 +62,19 @@ func _build_world() -> void:
     e.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sky_mat := ProceduralSkyMaterial.new()
-    sky_mat.sky_top_color = Color(0.19, 0.43, 0.70)
-    sky_mat.sky_horizon_color = Color(0.70, 0.78, 0.82)
-    sky_mat.ground_bottom_color = Color(0.16, 0.19, 0.13)
-    sky_mat.ground_horizon_color = Color(0.48, 0.49, 0.39)
+    sky_mat.sky_top_color = Color(0.30, 0.37, 0.39)
+    sky_mat.sky_horizon_color = Color(0.58, 0.57, 0.49)
+    sky_mat.ground_bottom_color = Color(0.12, 0.14, 0.11)
+    sky_mat.ground_horizon_color = Color(0.35, 0.36, 0.29)
+    sky_mat.sun_angle_max = 18.0
     sky.sky_material = sky_mat
     e.sky = sky
     e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    e.ambient_light_color = Color(0.63, 0.68, 0.72)
-    e.ambient_light_energy = 0.8
+    e.ambient_light_color = Color(0.48, 0.49, 0.43)
+    e.ambient_light_energy = 0.75
+    e.fog_enabled = true
+    e.fog_light_color = Color(0.48, 0.49, 0.43)
+    e.fog_density = 0.006
     e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.environment = e
     add_child(env)
@@ -85,7 +89,11 @@ func _build_world() -> void:
     ground.name = "Terrain"
     var terrain_mesh := PlaneMesh.new()
     terrain_mesh.size = Vector2(WORLD_SIZE, WORLD_SIZE)
-    _mesh(ground, terrain_mesh, _mat(Color(0.25, 0.34, 0.19)), Vector3.ZERO)
+    var terrain_shader := Shader.new()
+    terrain_shader.code = "shader_type spatial;\nrender_mode diffuse_burley;\nvarying vec3 world_pos;\nvoid vertex(){ world_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }\nfloat hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\nvoid fragment(){ vec2 p=world_pos.xz*0.42; float a=hash(floor(p)); float b=hash(floor(p*3.1)); float grain=fract(sin(dot(floor(world_pos.xz*5.0),vec2(12.9898,78.233)))*43758.5453); vec3 soil=vec3(0.19,0.18,0.13); vec3 grass=vec3(0.20,0.25,0.15); vec3 color=mix(soil,grass,smoothstep(0.20,0.78,a)); color*=0.86+0.20*b+0.08*grain; ALBEDO=color; ROUGHNESS=1.0; }"
+    var terrain_material := ShaderMaterial.new()
+    terrain_material.shader = terrain_shader
+    _mesh(ground, terrain_mesh, terrain_material, Vector3.ZERO)
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
     shape.size = Vector3(WORLD_SIZE, 0.5, WORLD_SIZE)
@@ -138,10 +146,13 @@ func _make_tree(pos: Vector3, size: float, rng: RandomNumberGenerator) -> void:
     trunk.height = 2.8 * size
     _mesh(tree, trunk, _mat(Color(0.25, 0.15, 0.09)), Vector3(0, 1.4*size, 0))
     for j in range(3):
-        var crown := SphereMesh.new()
-        crown.radius = 1.0 * size
-        crown.height = 1.65 * size
-        _mesh(tree, crown, _mat([Color(0.12,0.25,0.10), Color(0.17,0.31,0.12), Color(0.21,0.34,0.14)][j]), Vector3((j-1)*0.48*size, (2.65 + (j%2)*0.55)*size, 0))
+        var crown := CylinderMesh.new()
+        crown.top_radius = 0.02 * size
+        crown.bottom_radius = (1.05 - j * 0.18) * size
+        crown.height = (2.15 - j * 0.18) * size
+        crown.radial_segments = 7
+        var crown_node := _mesh(tree, crown, _mat([Color(0.10,0.17,0.11), Color(0.13,0.22,0.13), Color(0.17,0.27,0.15)][j]), Vector3(0, (2.25 + j * 0.62) * size, 0))
+        crown_node.rotation.y = rng.randf_range(0.0, TAU)
     var cs := CollisionShape3D.new()
     var sh := CylinderShape3D.new()
     sh.radius = 0.34 * size
