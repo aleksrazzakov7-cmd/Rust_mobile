@@ -89,10 +89,20 @@ func _build_world() -> void:
     ground.name = "Terrain"
     var terrain_mesh := PlaneMesh.new()
     terrain_mesh.size = Vector2(WORLD_SIZE, WORLD_SIZE)
-    var terrain_shader := Shader.new()
-    terrain_shader.code = "shader_type spatial;\nrender_mode diffuse_burley;\nvarying vec3 world_pos;\nvoid vertex(){ world_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }\nfloat hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\nvoid fragment(){ vec2 p=world_pos.xz*0.42; float a=hash(floor(p)); float b=hash(floor(p*3.1)); float grain=fract(sin(dot(floor(world_pos.xz*5.0),vec2(12.9898,78.233)))*43758.5453); vec3 soil=vec3(0.19,0.18,0.13); vec3 grass=vec3(0.20,0.25,0.15); vec3 color=mix(soil,grass,smoothstep(0.20,0.78,a)); color*=0.86+0.20*b+0.08*grain; ALBEDO=color; ROUGHNESS=1.0; }"
-    var terrain_material := ShaderMaterial.new()
-    terrain_material.shader = terrain_shader
+    var terrain_noise := FastNoiseLite.new()
+    terrain_noise.seed = 91742
+    terrain_noise.frequency = 0.035
+    terrain_noise.fractal_octaves = 4
+    var terrain_texture := NoiseTexture2D.new()
+    terrain_texture.noise = terrain_noise
+    terrain_texture.width = 512
+    terrain_texture.height = 512
+    terrain_texture.seamless = true
+    var terrain_material := StandardMaterial3D.new()
+    terrain_material.albedo_color = Color(0.62, 0.67, 0.48)
+    terrain_material.albedo_texture = terrain_texture
+    terrain_material.roughness = 1.0
+    terrain_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     _mesh(ground, terrain_mesh, terrain_material, Vector3.ZERO)
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
@@ -360,7 +370,9 @@ func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not inventory_open:
         yaw -= event.relative.x * 0.0025
         pitch = clamp(pitch - event.relative.y * 0.0025, -1.25, 1.25)
-        rotation.y = yaw
+        var player := get_node_or_null("Player") as CharacterBody3D
+        if player:
+            player.rotation.y = yaw
         camera.rotation.x = pitch
     elif event is InputEventScreenTouch:
         if event.pressed:
@@ -381,14 +393,16 @@ func _unhandled_input(event: InputEvent) -> void:
         else:
             yaw -= event.relative.x * 0.004
             pitch = clamp(pitch - event.relative.y * 0.004, -1.25, 1.25)
-            rotation.y = yaw
+            var player := get_node_or_null("Player") as CharacterBody3D
+        if player:
+            player.rotation.y = yaw
             camera.rotation.x = pitch
 
 func _physics_process(delta: float) -> void:
     var player := get_node_or_null("Player") as CharacterBody3D
     if player:
         var direction := Vector3(move_vec.x, 0, move_vec.y)
-        direction = (transform.basis * direction).normalized()
+        direction = (player.global_transform.basis * direction).normalized()
         player.velocity.x = direction.x * 4.5
         player.velocity.z = direction.z * 4.5
         player.velocity.y -= 22.0 * delta
