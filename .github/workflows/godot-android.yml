@@ -52,14 +52,16 @@ jobs:
           presets_to_export: Android
           export_debug: true
           verbose: true
-          archive_output: true
+          archive_output: false
           use_preset_export_path: true
-      - name: Upload APK and ZIP
+      - name: Verify APK exists
+        run: |
+          test -s /home/runner/.local/share/godot/builds/Android/RustMobile3D.apk
+          file /home/runner/.local/share/godot/builds/Android/RustMobile3D.apk
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: rust-mobile-3d-apk
-          path: |
-            godot/RustMobile3D.apk
-            ${{ steps.export.outputs.archive_directory }}/*
+          path: /home/runner/.local/share/godot/builds/Android/RustMobile3D.apk
           if-no-files-found: error
           retention-days: 14
