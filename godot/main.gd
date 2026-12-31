@@ -5,6 +5,9 @@ var camera: Camera3D
 var weapon_root: Node3D
 var weapon_home := Vector3(0.34, -0.30, -0.62)
 var recoil := 0.0
+var weapon_time := 0.0
+var reload_timer := 0.0
+var reloading := false
 var ammo := 30
 var reserve := 120
 var health := 100
@@ -23,6 +26,7 @@ var inventory_panel: Panel
 var fire_button: Button
 var reload_button: Button
 var bag_button: Button
+var jump_button: Button
 var joystick: Control
 var joystick_knob: ColorRect
 
@@ -256,6 +260,8 @@ func _build_hud() -> void:
     fire_button.pressed.connect(_shoot)
     reload_button.pressed.connect(_reload)
     bag_button.pressed.connect(_toggle_inventory)
+    jump_button = _make_button(root, "JUMP", Vector2(-210,-205), Vector2(82,68), Color(0.20,0.31,0.25))
+    jump_button.pressed.connect(_jump)
 
     var hotbar := HBoxContainer.new()
     hotbar.anchor_left = 0.5
@@ -376,10 +382,27 @@ func _physics_process(delta: float) -> void:
         player.velocity.z = direction.z * 4.5
         player.velocity.y -= 22.0 * delta
         player.move_and_slide()
+    weapon_time += delta
     recoil = move_toward(recoil, 0.0, delta * 5.5)
-    if weapon_root:
-        weapon_root.position = weapon_home + Vector3(0, recoil * 0.045, recoil * 0.11)
+    if reloading:
+        reload_timer -= delta
+        if weapon_root:
+            var reload_progress := 1.0 - clamp(reload_timer / 0.9, 0.0, 1.0)
+            weapon_root.rotation.x = -sin(reload_progress * PI) * 0.75
+            weapon_root.position = weapon_home + Vector3(0, -sin(reload_progress * PI) * 0.20, 0.04)
+        if reload_timer <= 0.0:
+            var needed := 30 - ammo
+            var amount: int = mini(needed, reserve)
+            ammo += amount
+            reserve -= amount
+            reloading = false
+            status_label.text = "RELOADED"
+    elif weapon_root:
+        var moving := move_vec.length()
+        var bob := sin(weapon_time * 9.0) * 0.012 * moving
+        weapon_root.position = weapon_home + Vector3(bob, recoil * 0.045 + abs(bob), recoil * 0.11)
         weapon_root.rotation.x = -recoil * 0.10
+        weapon_root.rotation.z = -move_vec.x * 0.025
     if ammo_label:
         ammo_label.text = "%d / %d" % [ammo, reserve]
 
@@ -399,13 +422,16 @@ func _shoot() -> void:
     get_tree().create_timer(0.055).timeout.connect(func(): if is_instance_valid(flash): flash.queue_free())
 
 func _reload() -> void:
-    if ammo >= 30 or reserve <= 0:
+    if reloading or ammo >= 30 or reserve <= 0:
         return
-    var needed := 30 - ammo
-    var amount: int = mini(needed, reserve)
-    ammo += amount
-    reserve -= amount
-    status_label.text = "RELOADING"
+    reloading = true
+    reload_timer = 0.9
+    status_label.text = "RELOADING..."
+
+func _jump() -> void:
+    var player := get_node_or_null("Player") as CharacterBody3D
+    if player and player.is_on_floor():
+        player.velocity.y = 6.2
 
 func _toggle_inventory() -> void:
     inventory_open = not inventory_open
