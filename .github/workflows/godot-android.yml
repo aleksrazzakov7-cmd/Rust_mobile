@@ -51,7 +51,7 @@ jobs:
         with:
           name: rust-mobile-3d-apk
           path: |
-            godot/build/RustMobile3D.apk
+            godot/RustMobile3D.apk
             ${{ steps.export.outputs.archive_directory }}/*
           if-no-files-found: error
           retention-days: 14
